@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    Selector de fotografía reutilizable (registro y Mi perfil).
+    Permite TOMAR la foto con la cámara o SUBIR una imagen. La foto se reduce a 800 px
+    y se pone en el campo "archivoFoto" del formulario, así el controlador la recibe
+    como un MultipartFile normal. Uso:
+      <div th:replace="~{fragments/foto :: selector(@{/imagenes/no-image.png})}"></div>
+    El formulario debe tener enctype="multipart/form-data".
+-->
+<div th:fragment="selector(fotoActual)">
+    <label class="form-label">Fotografía <small class="text-muted">(opcional)</small></label>
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+        <img id="fotoPrevia" class="rounded-circle border" style="width: 96px; height: 96px; object-fit: cover;"
+             th:src="${fotoActual}" alt="Foto">
+        <div>
+            <button type="button" class="btn btn-outline-primary btn-sm mb-1" id="btnTomarFoto">
+                <i class="bi bi-camera"></i> Tomar foto</button>
+            <button type="button" class="btn btn-outline-success btn-sm mb-1" id="btnSubirFoto">
+                <i class="bi bi-image"></i> Subir foto</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm mb-1 d-none" id="btnQuitarFoto">
+                <i class="bi bi-x-lg"></i> Quitar</button>
+            <div class="form-text" id="fotoAviso">Puedes tomarla con la cámara o elegir una imagen (JPG o PNG).</div>
+        </div>
+    </div>
+
+    <!-- Este es el campo que se envía con el formulario -->
+    <input type="file" name="archivoFoto" id="archivoFoto" accept="image/*" class="d-none">
+    <!-- Respaldo: en el celular abre directo la cámara si la página no tiene HTTPS -->
+    <input type="file" id="archivoCamara" accept="image/*" capture="user" class="d-none">
+
+    <!-- Ventana para tomar la foto con la cámara -->
+    <div class="modal fade" id="modalCamara" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-camera"></i> Tomar foto</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="alert alert-warning small d-none" id="camaraError"></div>
+                    <video id="camaraVideo" class="w-100 rounded bg-dark" autoplay playsinline muted></video>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnCambiarCamara">
+                        <i class="bi bi-arrow-repeat"></i> Cambiar cámara</button>
+                    <button type="button" class="btn btn-primary" id="btnCapturar">
+                        <i class="bi bi-camera-fill"></i> Capturar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const MAX = 800;  // tamaño máximo de la foto en píxeles
+        const campo = document.getElementById('archivoFoto');
+        const campoCamara = document.getElementById('archivoCamara');
+        const previa = document.getElementById('fotoPrevia');
+        const aviso = document.getElementById('fotoAviso');
+        const btnQuitar = document.getElementById('btnQuitarFoto');
+        const video = document.getElementById('camaraVideo');
+        const error = document.getElementById('camaraError');
+        const fotoOriginal = previa.src;
+        let flujo = null;
+        let frontal = true;
+
+        // Pone la foto en el campo del formulario y muestra la vista previa
+        function usarFoto(blob, nombre) {
+            const archivo = new File([blob], nombre, { type: blob.type || 'image/jpeg' });
+            const dt = new DataTransfer();
+            dt.items.add(archivo);
+            campo.files = dt.files;
+            previa.src = URL.createObjectURL(blob);
+            btnQuitar.classList.remove('d-none');
+            aviso.textContent = 'Foto lista. Se guarda al enviar el formulario.';
+        }
+
+        // Dibuja una imagen o video en un canvas de máximo 800 px y lo convierte en JPG
+        function aJpg(fuente, ancho, alto, nombre) {
+            const escala = Math.min(1, MAX / Math.max(ancho, alto));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(ancho * escala);
+            canvas.height = Math.round(alto * escala);
+            canvas.getContext('2d').drawImage(fuente, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(function (blob) { usarFoto(blob, nombre); }, 'image/jpeg', 0.85);
+        }
+
+        // Reduce una imagen elegida del equipo; si el navegador no la puede leer, se envía tal cual
+        function procesarArchivo(archivo) {
+            if (!archivo) return;
+            if (!archivo.type.startsWith('image/')) {
+                aviso.textContent = 'El archivo debe ser una imagen.';
+                campo.value = '';
+                return;
+            }
+            const img = new Image();
+            img.onload = function () {
+                aJpg(img, img.naturalWidth, img.naturalHeight, 'foto.jpg');
+                URL.revokeObjectURL(img.src);
+            };
+            img.onerror = function () { usarFoto(archivo, archivo.name); };
+            img.src = URL.createObjectURL(archivo);
+        }
+
+        // ---- Subir foto ----
+        document.getElementById('btnSubirFoto').addEventListener('click', function () { campo.click(); });
+        campo.addEventListener('change', function () { procesarArchivo(campo.files[0]); });
+        campoCamara.addEventListener('change', function () { procesarArchivo(campoCamara.files[0]); });
+
+        // ---- Tomar foto ----
+        function detenerCamara() {
+            if (flujo) { flujo.getTracks().forEach(function (t) { t.stop(); }); flujo = null; }
+        }
+        function iniciarCamara() {
+            detenerCamara();
+            error.classList.add('d-none');
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: frontal ? 'user' : 'environment' }, audio: false })
+                .then(function (s) { flujo = s; video.srcObject = s; })
+                .catch(function () {
+                    error.textContent = 'No se pudo abrir la cámara. Revisa que le diste permiso al navegador, o usa "Subir foto".';
+                    error.classList.remove('d-none');
+                });
+        }
+        const modalEl = document.getElementById('modalCamara');
+        modalEl.addEventListener('shown.bs.modal', iniciarCamara);
+        modalEl.addEventListener('hidden.bs.modal', detenerCamara);
+
+        document.getElementById('btnTomarFoto').addEventListener('click', function () {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.isSecureContext) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else {
+                // Sin HTTPS el navegador no deja usar la cámara en la página: en el celular
+                // este campo abre la app de cámara; en la computadora abre el explorador de archivos
+                aviso.textContent = 'La cámara dentro de la página necesita HTTPS; se abrirá la cámara o los archivos del equipo.';
+                campoCamara.click();
+            }
+        });
+        document.getElementById('btnCambiarCamara').addEventListener('click', function () {
+            frontal = !frontal;
+            iniciarCamara();
+        });
+        document.getElementById('btnCapturar').addEventListener('click', function () {
+            if (!flujo || !video.videoWidth) return;
+            aJpg(video, video.videoWidth, video.videoHeight, 'foto.jpg');
+            bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+        });
+
+        // ---- Quitar la foto elegida ----
+        btnQuitar.addEventListener('click', function () {
+            campo.value = '';
+            campoCamara.value = '';
+            previa.src = fotoOriginal;
+            btnQuitar.classList.add('d-none');
+            aviso.textContent = 'Puedes tomarla con la cámara o elegir una imagen (JPG o PNG).';
+        });
+    });
+    </script>
+</div>
+
+</body>
+</html>

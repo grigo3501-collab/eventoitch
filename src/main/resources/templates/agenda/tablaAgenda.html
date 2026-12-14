@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Agenda</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <!-- Título y botón para agendar -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-journal-text"></i> Agenda</h2>
+        <a class="btn btn-success" th:href="@{/agenda/crearagenda}"><i class="bi bi-plus-circle"></i> Nueva agenda</a>
+    </div>
+
+    <!-- Mensaje de éxito (flash "msj") -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+
+    <!-- Mensaje de error (por ejemplo, rango al revés) -->
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Tres buscadores; cada uno manda su "tipo" oculto al controlador -->
+    <div class="row g-3 mb-4">
+
+        <!-- 1) Por fecha: solo "Desde" = agendas que incluyen ese día; con "Hasta" = agendas que caen en el rango -->
+        <div class="col-lg-4">
+            <form class="card h-100" th:action="@{/agenda/listaragenda}" method="get">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="bi bi-calendar-date"></i> Por fecha</h6>
+                    <input type="hidden" name="tipo" value="fecha">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Desde (o fecha exacta)</label>
+                            <input type="date" class="form-control" name="fecha1" th:value="${fecha1}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Hasta (opcional)</label>
+                            <input type="date" class="form-control" name="fecha2" th:value="${fecha2}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm mt-2"><i class="bi bi-search"></i> Buscar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 2) Por hora: solo "Desde" = lo que ocurre a esa hora; con "Hasta" = lo que empieza en ese rango -->
+        <div class="col-lg-4">
+            <form class="card h-100" th:action="@{/agenda/listaragenda}" method="get">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="bi bi-clock"></i> Por hora</h6>
+                    <input type="hidden" name="tipo" value="hora">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small">Desde (o hora exacta)</label>
+                            <input type="time" class="form-control" name="hora1" th:value="${hora1}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small">Hasta (opcional)</label>
+                            <input type="time" class="form-control" name="hora2" th:value="${hora2}">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm mt-2"><i class="bi bi-search"></i> Buscar</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 3) Por nombre del evento o del espacio -->
+        <div class="col-lg-4">
+            <form class="card h-100" th:action="@{/agenda/listaragenda}" method="get">
+                <div class="card-body">
+                    <h6 class="card-title"><i class="bi bi-type"></i> Por nombre</h6>
+                    <input type="hidden" name="tipo" value="nombre">
+                    <div class="row g-2">
+                        <div class="col-5">
+                            <label class="form-label small">Buscar en</label>
+                            <select class="form-select" name="buscarEn">
+                                <option value="evento" th:selected="${buscarEn == 'evento'}">Evento</option>
+                                <option value="espacio" th:selected="${buscarEn == 'espacio'}">Espacio</option>
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small">Texto</label>
+                            <input type="text" class="form-control" name="texto" th:value="${texto}" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm mt-2"><i class="bi bi-search"></i> Buscar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Quitar filtros -->
+    <div class="mb-2" th:if="${tipo != null}">
+        <a class="btn btn-outline-secondary btn-sm" th:href="@{/agenda/listaragenda}"><i class="bi bi-x-circle"></i> Ver toda la agenda</a>
+    </div>
+
+    <!-- Tabla con la agenda -->
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Id</th>
+                <th>Fechas</th>
+                <th>Horario</th>
+                <th>Evento</th>
+                <th>Espacio</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Una fila por cada registro de agenda -->
+            <tr th:each="a : ${agendas}">
+                <td th:text="${a.idAgenda}"></td>
+                <!-- #temporals da formato a la fecha y a las horas -->
+                <!-- Si empieza y termina el mismo día se muestra una sola fecha -->
+                <td th:text="${a.fechaInicio == a.fechaFin} ? ${#temporals.format(a.fechaInicio, 'dd/MM/yyyy')}
+                             : ${#temporals.format(a.fechaInicio, 'dd/MM/yyyy')} + ' al ' + ${#temporals.format(a.fechaFin, 'dd/MM/yyyy')}"></td>
+                <td th:text="${#temporals.format(a.horaInicio, 'HH:mm')} + ' - ' + ${#temporals.format(a.horaFin, 'HH:mm')}"></td>
+                <!-- "?." evita error si falta el evento o el espacio -->
+                <td th:text="${a.evento?.titulo}"></td>
+                <td th:text="${a.espacio?.nombre}"></td>
+                <!-- Estado de disponibilidad con color -->
+                <td><span class="badge"
+                          th:classappend="${a.estadoDisponibilidad?.name() == 'CONFIRMADO'} ? 'bg-success' : (${a.estadoDisponibilidad?.name() == 'CANCELADO'} ? 'bg-secondary' : 'bg-info text-dark')"
+                          th:text="${a.estadoDisponibilidad}"></span></td>
+                <td>
+                    <!-- Ver detalle -->
+                    <a class="btn btn-sm btn-info" th:href="@{/agenda/detalle/{id}(id=${a.idAgenda})}"><i class="bi bi-eye"></i> Detalle</a>
+                    <!-- Editar: manda el id en la ruta -->
+                    <a class="btn btn-sm btn-warning" th:href="@{/agenda/editaragenda/{id}(id=${a.idAgenda})}"><i class="bi bi-pencil"></i> Editar</a>
+                    <!-- Eliminar: manda el id como parámetro y pide confirmación -->
+                    <a class="btn btn-sm btn-danger" th:href="@{/agenda/eliminar(id=${a.idAgenda})}"
+                       onclick="return confirm('¿Seguro que deseas eliminar este registro de la agenda?');"><i class="bi bi-trash"></i> Eliminar</a>
+                </td>
+            </tr>
+            <!-- Fila que se muestra si no hay resultados -->
+            <tr th:if="${#lists.isEmpty(agendas)}">
+                <td colspan="7" class="text-center text-muted">No hay resultados</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

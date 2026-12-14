@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+  Fragmento "menu": barra de navegación que se incluye en todas las vistas.
+  Cada opción aparece según el rol del usuario que inició sesión
+  (esAdmin, esOrganizador, puedeGestionar, esDocente, esEstudiante, esInvitado los manda DatosGlobalesAdvice).
+-->
+<nav th:fragment="menu" class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container">
+        <!-- Marca: regresa al inicio -->
+        <a class="navbar-brand fw-bold" th:href="@{/}"><i class="bi bi-calendar-event"></i> EventoITCH</a>
+
+        <!-- Botón hamburguesa para pantallas chicas -->
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menuPrincipal"
+                aria-controls="menuPrincipal" aria-expanded="false" aria-label="Mostrar menú">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="menuPrincipal">
+            <ul class="navbar-nav ms-auto align-items-lg-center">
+                <!-- Todos: eventos presentes y futuros -->
+                <li class="nav-item">
+                    <a class="nav-link" th:href="@{/}"><i class="bi bi-house"></i> Inicio</a>
+                </li>
+                <!-- Clima: solo organizador (y administrador) -->
+                <li class="nav-item" th:if="${puedeGestionar}">
+                    <a class="nav-link" th:href="@{/clima/listarclima}"><i class="bi bi-cloud-sun"></i> Clima</a>
+                </li>
+
+                <!-- ESTUDIANTE e INVITADO: sus opciones directo en el menú (sin desplegable) -->
+                <li class="nav-item" th:if="${esInvitado or esEstudiante}">
+                    <a class="nav-link" th:href="@{/mi/eventos}"><i class="bi bi-calendar-check"></i> Mis eventos y QR</a>
+                </li>
+                <li class="nav-item" th:if="${esInvitado or esEstudiante}">
+                    <a class="nav-link" th:href="@{/mi/asistencia}"><i class="bi bi-clipboard-check"></i> Mi asistencia</a>
+                </li>
+                <li class="nav-item" th:if="${esInvitado or esEstudiante}">
+                    <a class="nav-link" th:href="@{/mi/constancias}"><i class="bi bi-award"></i> Mis constancias</a>
+                </li>
+
+                <!-- ADMINISTRADOR: catálogos, usuarios y días habilitados -->
+                <li class="nav-item dropdown" th:if="${esAdmin}">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-gear"></i> Administración
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" th:href="@{/usuario/listarusuario}"><i class="bi bi-people"></i> Usuarios y roles</a></li>
+                        <li><a class="dropdown-item" th:href="@{/categoria/listarcategoria}"><i class="bi bi-tags"></i> Categorías</a></li>
+                        <li><a class="dropdown-item" th:href="@{/espacio/listarespacio}"><i class="bi bi-building"></i> Espacios</a></li>
+                        <li><a class="dropdown-item" th:href="@{/diaexcepcion/listardiaexcepcion}"><i class="bi bi-calendar-plus"></i> Habilitar sábados/domingos</a></li>
+                    </ul>
+                </li>
+
+                <!-- ORGANIZADOR y ADMINISTRADOR -->
+                <li class="nav-item" th:if="${puedeGestionar}">
+                    <a class="nav-link" th:href="@{/evento/listarevento}"><i class="bi bi-calendar3"></i> Eventos</a>
+                </li>
+                <li class="nav-item" th:if="${puedeGestionar}">
+                    <a class="nav-link" th:href="@{/agenda/listaragenda}"><i class="bi bi-journal-text"></i> Agenda</a>
+                </li>
+                <li class="nav-item dropdown" th:if="${puedeGestionar}">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-check"></i> Participantes
+                        <span class="badge bg-danger rounded-pill" th:if="${solicitudesPendientes > 0}" th:text="${solicitudesPendientes}"></span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item" th:href="@{/inscripcion/listarinscripcion}"><i class="bi bi-person-check"></i> Inscripciones</a></li>
+                        <li><a class="dropdown-item" th:href="@{/inscripcion/solicitudes}"><i class="bi bi-envelope-paper"></i> Solicitudes enviadas
+                            <span class="badge bg-danger" th:if="${solicitudesPendientes > 0}" th:text="${solicitudesPendientes}"></span></a></li>
+                        <li th:if="${esOrganizador}"><a class="dropdown-item" th:href="@{/usuario/listarusuario}"><i class="bi bi-people"></i> Usuarios (estudiantes, docentes...)</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" th:href="@{/asistencia/escanear}"><i class="bi bi-qr-code-scan"></i> Registrar entrada (QR)</a></li>
+                        <li><a class="dropdown-item" th:href="@{/asistencia/crearasistencia}"><i class="bi bi-pencil-square"></i> Asistencia manual</a></li>
+                        <li><a class="dropdown-item" th:href="@{/asistencia/listarasistencia}"><i class="bi bi-clipboard-check"></i> Asistencia</a></li>
+                        <li><a class="dropdown-item" th:href="@{/asistencia/porevento}"><i class="bi bi-table"></i> Lista de asistencia por evento</a></li>
+                        <li><a class="dropdown-item" th:href="@{/codigoqr/listarcodigoqr}"><i class="bi bi-qr-code"></i> Códigos QR</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" th:href="@{/constancia/listarconstancia}"><i class="bi bi-award"></i> Constancias</a></li>
+                        <li><a class="dropdown-item" th:href="@{/constancia/verificar}"><i class="bi bi-patch-check"></i> Verificar constancia</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item" th:if="${puedeGestionar}">
+                    <a class="nav-link" th:href="@{/reporte/listarreporte}"><i class="bi bi-bar-chart-line"></i> Reportes</a>
+                </li>
+                <li class="nav-item" th:if="${puedeGestionar}">
+                    <a class="nav-link" th:href="@{/notificacion/listarnotificacion}" title="Notificaciones"><i class="bi bi-bell"></i>
+                        <span class="badge bg-danger rounded-pill" th:if="${notificacionesSinLeer > 0}" th:text="${notificacionesSinLeer}"></span></a>
+                </li>
+
+                <!-- DOCENTE: buscar y ver la asistencia de los alumnos -->
+                <li class="nav-item" th:if="${esDocente}">
+                    <a class="nav-link" th:href="@{/asistencia/listarasistencia}"><i class="bi bi-clipboard-check"></i> Asistencia de alumnos</a>
+                </li>
+                <li class="nav-item" th:if="${esDocente}">
+                    <a class="nav-link" th:href="@{/usuario/listarusuario}"><i class="bi bi-people"></i> Usuarios</a>
+                </li>
+
+                <!-- ESTUDIANTE: inscribirse a un evento (con su nombre ya puesto) -->
+                <li class="nav-item" th:if="${esEstudiante}">
+                    <a class="nav-link" th:href="@{/mi/inscribir}"><i class="bi bi-person-plus"></i> Inscribirme</a>
+                </li>
+
+                <!-- ESTUDIANTE: campana con sus notificaciones -->
+                <li class="nav-item" th:if="${esEstudiante}">
+                    <a class="nav-link" th:href="@{/mi/notificaciones}" title="Mis notificaciones"><i class="bi bi-bell"></i>
+                        <span class="badge bg-danger rounded-pill" th:if="${notificacionesSinLeer > 0}" th:text="${notificacionesSinLeer}"></span></a>
+                </li>
+
+                <!-- Sin sesión: entrar o crear cuenta -->
+                <li class="nav-item ms-lg-2" th:if="${usuarioActual == null}">
+                    <a class="btn btn-outline-light btn-sm" th:href="@{/login}"><i class="bi bi-box-arrow-in-right"></i> Iniciar sesión</a>
+                </li>
+                <li class="nav-item ms-lg-2 mt-2 mt-lg-0" th:if="${usuarioActual == null}">
+                    <a class="btn btn-primary btn-sm" th:href="@{/registro}"><i class="bi bi-person-plus"></i> Crear cuenta</a>
+                </li>
+
+                <!-- Con sesión: "Mi cuenta" con lo suyo, su perfil y cerrar sesión -->
+                <li class="nav-item dropdown ms-lg-2" th:if="${usuarioActual != null}">
+                    <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <i class="bi bi-person-circle"></i> <span th:text="${usuarioActual.nombre}">Usuario</span>
+                        <span class="badge bg-info text-dark" th:text="${rolActual}">ROL</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <!-- El docente solo si participa en algún evento (el estudiante y el invitado las tienen arriba) -->
+                        <li th:if="${esDocente and participa}">
+                            <a class="dropdown-item" th:href="@{/mi/eventos}"><i class="bi bi-calendar-check"></i> Mis eventos y QR</a></li>
+                        <li th:if="${esDocente and participa}">
+                            <a class="dropdown-item" th:href="@{/mi/asistencia}"><i class="bi bi-clipboard-check"></i> Mi asistencia</a></li>
+                        <li th:if="${esDocente}">
+                            <a class="dropdown-item" th:href="@{/mi/constancias}"><i class="bi bi-award"></i> Mis constancias</a></li>
+                        <li th:if="${esEstudiante}">
+                            <a class="dropdown-item" th:href="@{/mi/notificaciones}"><i class="bi bi-bell"></i> Mis notificaciones</a></li>
+                        <li><a class="dropdown-item" th:href="@{/perfil}"><i class="bi bi-person-gear"></i> Mi perfil</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <!-- Cerrar sesión va por POST (Spring Security lo pide así) -->
+                            <form th:action="@{/logout}" method="post" class="px-3">
+                                <button type="submit" class="btn btn-sm btn-outline-danger w-100"><i class="bi bi-box-arrow-right"></i> Cerrar sesión</button>
+                            </form>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+</body>
+</html>

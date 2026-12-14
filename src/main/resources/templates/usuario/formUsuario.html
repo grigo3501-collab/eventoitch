@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Usuario</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <h2 class="mb-3"><i class="bi bi-person-gear"></i>
+        <span th:text="${usuario.idUsuario == null} ? 'Nuevo usuario' : 'Editar usuario'"></span></h2>
+
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- multipart porque se puede subir la fotografía -->
+    <form th:action="@{/usuario/guardar}" method="post" enctype="multipart/form-data" th:object="${usuario}">
+        <input type="hidden" th:field="*{idUsuario}">
+        <input type="hidden" th:field="*{fotografia}">
+        <input type="hidden" th:field="*{estado}">
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label">Nombre(s)</label>
+                <input type="text" class="form-control" th:field="*{nombre}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Apellidos</label>
+                <input type="text" class="form-control" th:field="*{apellidos}" required>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Número de control <small class="text-muted">(estudiantes)</small></label>
+                <input type="text" class="form-control text-uppercase" th:field="*{numeroControl}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">RFC <small class="text-muted">(docente, invitado, organizador, admin)</small></label>
+                <input type="text" class="form-control text-uppercase" th:field="*{rfc}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Tipo de usuario</label>
+                <select class="form-select" name="idTipoUsuario" required>
+                    <option value="">Selecciona...</option>
+                    <option th:each="t : ${tipos}" th:value="${t.idTipoUsuario}" th:text="${t.nombre}"
+                            th:selected="${t.idTipoUsuario == idTipoUsuario}"></option>
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Carrera</label>
+                <input type="text" class="form-control" th:field="*{carrera}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Correo</label>
+                <input type="email" class="form-control" th:field="*{email}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Teléfono</label>
+                <input type="text" class="form-control" th:field="*{telefono}" maxlength="15">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Usuario para iniciar sesión</label>
+                <input type="text" class="form-control" name="username" th:value="${username}"
+                       placeholder="Vacío = número de control o RFC">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Contraseña</label>
+                <input type="password" class="form-control" name="password"
+                       th:placeholder="${usuario.idUsuario == null} ? 'Mínimo 6 caracteres' : 'Vacío = no cambiarla'">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Fotografía</label>
+                <input type="file" class="form-control" name="archivoFoto" accept="image/*">
+            </div>
+        </div>
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+            <a class="btn btn-secondary" th:href="@{/usuario/listarusuario}">Cancelar</a>
+        </div>
+    </form>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

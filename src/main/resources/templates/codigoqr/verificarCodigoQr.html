@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Verificar código QR</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4" style="max-width: 750px;">
+
+    <h2 class="mb-3"><i class="bi bi-shield-check"></i> Verificar código QR</h2>
+    <p class="text-muted">Revisa si un código es válido y de quién es, <strong>sin</strong> registrar la asistencia.</p>
+
+    <form class="input-group mb-3" th:action="@{/codigoqr/verificar}" method="get">
+        <input type="text" class="form-control font-monospace" name="codigo" th:value="${codigo}" placeholder="Pega aquí el código del QR" required>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Verificar</button>
+    </form>
+
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Resultado -->
+    <div class="card" th:if="${qr != null}">
+        <div class="card-body">
+            <h5 th:if="${valido}" class="text-success"><i class="bi bi-check-circle-fill"></i> Código válido</h5>
+            <h5 th:unless="${valido}" class="text-danger"><i class="bi bi-x-circle-fill"></i> Código NO válido
+                <small class="d-block text-muted" th:if="${qr.expirado}">Ya expiró</small>
+                <small class="d-block text-muted" th:if="${qr.inscripcion.estado.name() != 'INSCRITO'}"
+                       th:text="'La inscripción está ' + ${qr.inscripcion.estado}"></small>
+            </h5>
+            <p class="mb-1"><strong>Evento:</strong> <span th:text="${qr.inscripcion.evento.titulo}"></span></p>
+            <p class="mb-1"><strong>Participante:</strong> <span th:text="${qr.inscripcion.usuario.nombreCompleto}"></span></p>
+            <p class="mb-1"><strong>Vence:</strong> <span th:text="${#temporals.format(qr.fechaExpiracion, 'dd/MM/yyyy HH:mm')}"></span></p>
+            <p class="mb-0"><strong>Ya se usó:</strong> <span th:text="${qr.fueUsado} ? 'Sí' : 'No'"></span></p>
+        </div>
+    </div>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

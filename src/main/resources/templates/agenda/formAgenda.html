@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- Flatpickr: calendario que permite bloquear sábados y domingos -->
+    <link href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css" rel="stylesheet">
+    <title>Agenda</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4" style="max-width: 750px;">
+
+    <!-- Título: cambia si es nueva o si se está editando -->
+    <h2 class="mb-3" th:text="${agenda.idAgenda == null} ? 'Nueva agenda' : 'Editar agenda'">Agenda</h2>
+
+    <!-- Mensaje de error (por ejemplo, hora de fin antes que la de inicio) -->
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Formulario ligado al objeto "agenda" -->
+    <form id="formAgenda" th:action="@{/agenda/guardar}" th:object="${agenda}" method="post">
+
+        <!-- Id oculto: vacío al crear, con valor al editar -->
+        <input type="hidden" th:field="*{idAgenda}">
+
+        <!-- Evento: se escribe el nombre y se van mostrando los resultados; al elegir uno se guarda su id -->
+        <div class="mb-3">
+            <label for="buscaEvento" class="form-label">Evento</label>
+            <input type="hidden" th:field="*{evento.idEvento}" id="idEvento">
+            <div class="position-relative">
+                <input type="text" class="form-control" id="buscaEvento" autocomplete="off"
+                       placeholder="Escribe el nombre del evento...">
+                <div class="list-group position-absolute w-100 shadow-sm" id="resultados"
+                     style="z-index: 1000; max-height: 260px; overflow-y: auto;"></div>
+            </div>
+            <div class="form-text" id="eventoElegido"></div>
+        </div>
+
+        <!-- Espacio: NO se elige, se pone solo con el espacio que tiene registrado el evento -->
+        <div class="mb-3">
+            <label for="txtEspacio" class="form-label">Espacio</label>
+            <input type="text" class="form-control" id="txtEspacio" readonly
+                   placeholder="Se pone solo al elegir el evento"
+                   th:value="${agenda.espacio?.nombre}">
+            <div class="form-text">Es el espacio que tiene registrado el evento.</div>
+        </div>
+
+        <!-- Fechas: el evento puede durar varios días (si es de un día, pon la misma fecha en las dos) -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="fechaInicio" class="form-label">Fecha de inicio</label>
+                <input type="text" class="form-control" th:field="*{fechaInicio}" placeholder="dd/mm/aaaa" required>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="fechaFin" class="form-label">Fecha de fin</label>
+                <input type="text" class="form-control" th:field="*{fechaFin}" placeholder="dd/mm/aaaa" required>
+            </div>
+            <div class="col-12 form-text mb-3" style="margin-top:-.5rem">No se pueden elegir fechas pasadas (solo el administrador). Sábados y domingos
+                solo si el administrador los habilitó.</div>
+        </div>
+
+        <!-- Horario: se repite cada día, de la fecha de inicio a la de fin -->
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="horaInicio" class="form-label">Hora de inicio</label>
+                <input type="time" class="form-control" th:field="*{horaInicio}" required>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="horaFin" class="form-label">Hora de fin</label>
+                <input type="time" class="form-control" th:field="*{horaFin}" required>
+            </div>
+        </div>
+
+        <!-- Estado de disponibilidad (valores del enum EstadoDisponibilidad) -->
+        <div class="mb-3">
+            <label for="estadoDisponibilidad" class="form-label">Estado de disponibilidad</label>
+            <select class="form-select" th:field="*{estadoDisponibilidad}">
+                <option th:each="s : ${estados}" th:value="${s}" th:text="${s}"></option>
+            </select>
+            <div class="form-text">Si eliges CANCELADO, el espacio queda libre en ese horario.</div>
+        </div>
+
+        <!-- Botones: guardar o regresar a la tabla -->
+        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Guardar</button>
+        <a class="btn btn-secondary" th:href="@{/agenda/listaragenda}">Cancelar</a>
+    </form>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Flatpickr y su idioma español -->
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/es.js"></script>
+<script th:inline="javascript">
+    // 1) Buscador de eventos: al escribir se muestran los que coinciden; al elegir uno se pone su espacio (no se cambia)
+    const eventos = /*[[${eventosBusqueda}]]*/ [];
+    const idEvento = document.getElementById('idEvento');
+    const buscaEvento = document.getElementById('buscaEvento');
+    const resultados = document.getElementById('resultados');
+    const eventoElegido = document.getElementById('eventoElegido');
+    const txtEspacio = document.getElementById('txtEspacio');
+    // Quita acentos y mayúsculas para comparar ("conferencia" encuentra "Conferéncia")
+    function normal(t) { return (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+    function elegir(ev) {
+        idEvento.value = ev.id;
+        buscaEvento.value = ev.titulo;
+        eventoElegido.textContent = 'Elegido: ' + ev.titulo + ' · ' + ev.categoria + ' · ' + ev.espacio;
+        // El espacio se pone solo (es el que tiene registrado el evento)
+        txtEspacio.value = ev.idEspacio ? ev.espacio : 'Este evento no tiene espacio asignado';
+        resultados.innerHTML = '';
+    }
+    function mostrar() {
+        const texto = normal(buscaEvento.value.trim());
+        resultados.innerHTML = '';
+        if (!texto) return;
+        const encontrados = eventos.filter(ev => normal(ev.titulo).includes(texto)).slice(0, 10);
+        if (encontrados.length === 0) {
+            resultados.innerHTML = '<div class="list-group-item text-muted">No hay eventos con ese nombre</div>';
+            return;
+        }
+        encontrados.forEach(ev => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'list-group-item list-group-item-action';
+            item.innerHTML = '<strong></strong><br><small class="text-muted"></small>';
+            item.querySelector('strong').textContent = ev.titulo;
+            item.querySelector('small').textContent = ev.categoria + ' · ' + ev.espacio + ' · ' + ev.estado;
+            item.addEventListener('click', () => elegir(ev));
+            resultados.appendChild(item);
+        });
+    }
+    buscaEvento.addEventListener('input', function () {
+        idEvento.value = '';            // si vuelve a escribir, hay que elegir de nuevo
+        eventoElegido.textContent = '';
+        txtEspacio.value = '';
+        mostrar();
+    });
+    // Enter elige el primer resultado (y no envía el formulario)
+    buscaEvento.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const primero = resultados.querySelector('button');
+            if (primero) primero.click();
+        }
+    });
+    // Al hacer clic fuera se cierran los resultados
+    document.addEventListener('click', function (e) {
+        if (!resultados.contains(e.target) && e.target !== buscaEvento) resultados.innerHTML = '';
+    });
+    // Al editar (o si regresó con error) se muestra el evento que ya estaba elegido y su espacio
+    const yaElegido = eventos.find(ev => String(ev.id) === idEvento.value);
+    if (yaElegido) elegir(yaElegido);
+    // No dejar guardar si escribió pero no eligió un evento de la lista
+    document.getElementById('formAgenda').addEventListener('submit', function (e) {
+        if (!idEvento.value) {
+            e.preventDefault();
+            eventoElegido.innerHTML = '<span class="text-danger">Escribe el nombre y elige el evento de la lista</span>';
+            buscaEvento.focus();
+        }
+    });
+
+    // 2) Calendarios: sábado (6) y domingo (0) bloqueados, salvo los días que habilitó el administrador
+    const diasHabilitados = /*[[${diasHabilitados}]]*/ [];
+    const esNueva = /*[[${agenda.idAgenda == null}]]*/ true;
+    const hoy = /*[[${hoy}]]*/ '';
+    function aTexto(f) {
+        return f.getFullYear() + '-' + String(f.getMonth() + 1).padStart(2, '0') + '-' + String(f.getDate()).padStart(2, '0');
+    }
+    const finDeSemanaNoHabilitado = [function (fecha) {
+        return (fecha.getDay() === 0 || fecha.getDay() === 6) && !diasHabilitados.includes(aTexto(fecha));
+    }];
+    const opciones = {
+        locale: 'es',
+        dateFormat: 'Y-m-d',   // formato que recibe Spring (yyyy-MM-dd)
+        altInput: true,
+        altFormat: 'd/m/Y',    // formato que ve el usuario
+        disable: finDeSemanaNoHabilitado
+    };
+    // Al crear, no se pueden elegir días pasados (el administrador sí, para cargar días pasados de prueba)
+    const esAdmin = /*[[${esAdmin}]]*/ false;
+    if (esNueva && !esAdmin) opciones.minDate = hoy;
+    if (typeof flatpickr !== 'undefined') {
+        const fpFin = flatpickr('#fechaFin', opciones);
+        flatpickr('#fechaInicio', Object.assign({}, opciones, {
+            // La fecha de fin no puede ser antes de la de inicio
+            onChange: function (fechas) { fpFin.set('minDate', fechas[0] || null); }
+        }));
+    } else {
+        // Si no hay internet y no cargó Flatpickr, se usa el calendario normal del navegador
+        // (el controlador de todas formas rechaza sábados y domingos)
+        document.getElementById('fechaInicio').type = 'date';
+        document.getElementById('fechaFin').type = 'date';
+    }
+</script>
+</body>
+</html>

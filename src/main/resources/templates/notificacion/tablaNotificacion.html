@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Notificaciones</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-bell"></i> Notificaciones</h2>
+        <a class="btn btn-success" th:href="@{/notificacion/crearnotificacion}"><i class="bi bi-send"></i> Nueva notificación</a>
+    </div>
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-warning" th:if="${aviso}" th:text="${aviso}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Filtros: usuario y leídas / sin leer -->
+    <form class="row g-2 mb-3" th:action="@{/notificacion/listarnotificacion}" method="get">
+        <div class="col-md-5">
+            <select class="form-select" name="idUsuario">
+                <option value="">-- Todos los usuarios --</option>
+                <option th:each="u : ${usuarios}" th:value="${u.idUsuario}" th:text="${u.nombreCompleto}" th:selected="${u.idUsuario == idUsuario}"></option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select class="form-select" name="leido">
+                <option value="">-- Todas --</option>
+                <option value="false" th:selected="${leido != null and !leido}">Sin leer</option>
+                <option value="true" th:selected="${leido != null and leido}">Leídas</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a class="btn btn-outline-secondary" th:href="@{/notificacion/listarnotificacion}">Ver todas</a>
+        </div>
+    </form>
+
+    <table class="table table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Fecha de envío</th>
+                <th>Usuario</th>
+                <th>Tipo</th>
+                <th>Título y mensaje</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Las que no se han leído se ven en negritas -->
+            <tr th:each="n : ${notificaciones}" th:classappend="${!n.leido} ? 'fw-semibold table-warning'">
+                <td th:text="${#temporals.format(n.fechaEnvio, 'dd/MM/yyyy HH:mm')}"></td>
+                <td th:text="${n.usuario?.nombre}"></td>
+                <td><span class="badge" th:classappend="${n.tipo?.name() == 'EMAIL'} ? 'bg-primary' : 'bg-secondary'" th:text="${n.tipo}"></span></td>
+                <td>
+                    <div th:text="${n.tituloGestor}"></div>
+                    <!-- En tercera persona con el nombre del usuario (ej. "Angel quedó INSCRITO...") -->
+                    <small class="text-muted fw-normal" th:text="${n.mensajeGestor}"></small>
+                </td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-outline-success" th:if="${!n.leido}" th:href="@{/notificacion/leer(id=${n.idNotificacion})}"><i class="bi bi-check2"></i> Leída</a>
+                    <a class="btn btn-sm btn-danger" th:href="@{/notificacion/eliminar(id=${n.idNotificacion})}"
+                       onclick="return confirm('¿Eliminar esta notificación?');"><i class="bi bi-trash"></i></a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(notificaciones)}">
+                <td colspan="5" class="text-center text-muted">No hay notificaciones</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Consultar clima</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4" style="max-width: 750px;">
+
+    <h2 class="mb-3"><i class="bi bi-cloud-sun"></i> Consultar el clima de un evento</h2>
+
+    <!-- Mensaje de error (por ejemplo, fecha fuera del pronóstico o sin internet) -->
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <form th:action="@{/clima/consultar}" method="post">
+
+        <!-- Evento a consultar -->
+        <div class="mb-3">
+            <label for="idEvento" class="form-label">Evento</label>
+            <select class="form-select" id="idEvento" name="idEvento" required>
+                <option value="">-- Selecciona --</option>
+                <option th:each="e : ${eventos}" th:value="${e.idEvento}" th:selected="${e.idEvento == idEvento}"
+                        th:text="${e.titulo} + (${e.esAlAireLibre or (e.espacio != null and e.espacio.esAlAireLibre)} ? ' (al aire libre)' : '')"></option>
+            </select>
+        </div>
+
+        <!-- Día a consultar (opcional) -->
+        <div class="mb-3">
+            <label for="fecha" class="form-label">Día del evento <span class="text-muted">(opcional)</span></label>
+            <input type="date" class="form-control" id="fecha" name="fecha" th:value="${fecha}">
+            <div class="form-text">Si lo dejas vacío se consulta el próximo día del evento. La API da pronóstico de los próximos 16 días.</div>
+        </div>
+
+        <!-- Ciudad -->
+        <div class="mb-3">
+            <label for="ciudad" class="form-label">Ciudad</label>
+            <input type="text" class="form-control" id="ciudad" name="ciudad" th:value="${ciudad}" maxlength="100">
+        </div>
+
+        <!-- Límites que usa el sistema para decidir si hay riesgo -->
+        <div class="alert alert-light border small">
+            <i class="bi bi-info-circle"></i> Si el evento es <strong>al aire libre</strong>, se marca en riesgo cuando la
+            probabilidad de lluvia es de <strong th:text="${umbralLluvia} + '%'"></strong> o más, el viento es de
+            <strong th:text="${umbralViento} + ' km/h'"></strong> o más, o hay tormenta eléctrica.
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="bi bi-cloud-arrow-down"></i> Consultar pronóstico</button>
+        <a class="btn btn-secondary" th:href="@{/clima/listarclima}">Cancelar</a>
+    </form>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

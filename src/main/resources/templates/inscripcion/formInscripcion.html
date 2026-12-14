@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Nueva inscripción</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4" style="max-width: 700px;">
+
+    <h2 class="mb-3">Nueva inscripción</h2>
+
+    <!-- Error (por ejemplo, ya estaba inscrito o el evento está cancelado) -->
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <form th:action="@{/inscripcion/guardar}" method="post">
+        <!-- Solo aparecen los eventos que aceptan inscripciones -->
+        <div class="mb-3">
+            <label for="idEvento" class="form-label">Evento</label>
+            <select class="form-select" id="idEvento" name="idEvento" required>
+                <option value="">-- Selecciona --</option>
+                <option th:each="e : ${eventos}" th:value="${e.idEvento}"
+                        th:text="${etiquetas.get(e.idEvento)}"
+                        th:selected="${e.idEvento == idEvento}"></option>
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="idUsuario" class="form-label">Participante</label>
+            <select class="form-select" id="idUsuario" name="idUsuario" required>
+                <option value="">-- Selecciona --</option>
+                <option th:each="u : ${participantes}" th:value="${u.idUsuario}"
+                        th:text="${u.identificador} + ' - ' + ${u.nombreCompleto} + ' (' + ${u.rol} + ')'"
+                        th:selected="${u.idUsuario == idUsuario}"></option>
+            </select>
+            <!-- El organizador solo ve docentes e invitados; los estudiantes se inscriben solos desde el inicio -->
+            <div class="form-text" th:unless="${esAdmin}">Como organizador inscribes a <strong>docentes e invitados</strong>.
+                Los estudiantes se inscriben solos desde la página de inicio.</div>
+            <div class="form-text" th:if="${esAdmin}">¿No aparece? <a th:href="@{/usuario/crearusuario}">Regístralo primero</a>.</div>
+        </div>
+        <div class="alert alert-light border small">
+            <i class="bi bi-info-circle"></i> Si el evento ya llenó su cupo, el participante queda <strong>EN LISTA DE ESPERA</strong>
+            y sube a INSCRITO automáticamente cuando alguien cancele.
+        </div>
+
+        <button type="submit" class="btn btn-primary"><i class="bi bi-person-plus"></i> Inscribir</button>
+        <a class="btn btn-secondary" th:href="@{/inscripcion/listarinscripcion}">Cancelar</a>
+    </form>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

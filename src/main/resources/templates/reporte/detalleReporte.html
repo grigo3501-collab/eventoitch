@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Reporte</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+        .metrica .valor { font-size: 1.8rem; font-weight: 700; }
+        .punto { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+        /* Al imprimir se ocultan el menú, el footer y los botones */
+        @media print {
+            nav, footer, .no-print { display: none !important; }
+            .progress-bar { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+    <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+        <div>
+            <h2 class="mb-0"><i class="bi bi-bar-chart-line"></i> <span th:text="${resumen != null} ? ${resumen.titulo} : 'Reporte'"></span></h2>
+            <div class="text-muted">
+                <span th:if="${resumen != null}" th:text="${resumen.descripcionFiltro}"></span> &middot;
+                Generado el <span th:text="${#temporals.format(reporte.fechaGeneracion, 'dd/MM/yyyy HH:mm')}"></span>
+                &middot; Datos al <span th:text="${#temporals.format(#temporals.createNow(), 'dd/MM/yyyy HH:mm')}"></span>
+            </div>
+        </div>
+        <div class="no-print">
+            <a class="btn btn-danger" th:href="@{/reporte/pdf/{id}(id=${reporte.idReporte})}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Descargar PDF</a>
+            <!-- Imprime el PDF con formato (el mismo de "Descargar PDF"), no la página web -->
+            <button type="button" class="btn btn-outline-dark" id="btnImprimir"
+                    th:data-pdf="@{/reporte/pdf/{id}(id=${reporte.idReporte})}"><i class="bi bi-printer"></i> Imprimir</button>
+            <a class="btn btn-secondary" th:href="@{/reporte/listarreporte}"><i class="bi bi-arrow-left"></i> Reportes</a>
+        </div>
+    </div>
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-warning" th:if="${aviso}" th:text="${aviso}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <div th:if="${resumen != null}" th:with="r=${resumen}">
+
+        <!-- ===== Tarjetas con los totales ===== -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-4 col-lg" th:if="${reporte.tipoReporte.name() == 'GENERAL'}">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-calendar3"></i> Eventos</div>
+                    <div class="valor" th:text="${r.totalEventos}"></div>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-person-check"></i> Inscritos</div>
+                    <div class="valor" th:text="${r.totalInscritos}"></div>
+                    <small class="text-muted" th:text="${r.totalEnEspera} + ' en espera, ' + ${r.totalCancelados} + ' cancelados'"></small>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-clipboard-check"></i> Asistencia</div>
+                    <div class="valor" th:text="${r.porcentajeAsistenciaGlobal != null} ? ${r.porcentajeAsistenciaGlobal} + '%' : '-'"></div>
+                    <small class="text-muted" th:text="${r.totalAsistencias} + ' asistencias'"></small>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-people"></i> Asistentes</div>
+                    <div class="valor" th:text="${r.totalAsistentesUnicos}"></div>
+                    <small class="text-muted">fueron al menos un día</small>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-award"></i> Constancias</div>
+                    <div class="valor" th:text="${r.totalConstancias}"></div>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-pie-chart"></i> Ocupación</div>
+                    <div class="valor" th:text="${r.porcentajeOcupacionPromedio >= 0} ? ${r.porcentajeOcupacionPromedio} + '%' : '-'"></div>
+                    <small class="text-muted">inscritos vs. cupo</small>
+                </div></div>
+            </div>
+            <div class="col-6 col-md-4 col-lg">
+                <div class="card metrica h-100" th:classappend="${r.eventosEnRiesgo > 0} ? 'border-danger'"><div class="card-body">
+                    <div class="text-muted small"><i class="bi bi-cloud-lightning-rain"></i> Riesgo por clima</div>
+                    <div class="valor" th:text="${r.eventosEnRiesgo}"></div>
+                    <small class="text-muted">eventos con alerta</small>
+                </div></div>
+            </div>
+        </div>
+
+        <!-- ===== Reporte POR EVENTO: datos y asistencia día por día ===== -->
+        <div th:if="${reporte.tipoReporte.name() == 'POR_EVENTO' and !#lists.isEmpty(r.eventos)}" th:with="e=${r.eventos[0]}">
+            <div class="card mb-4">
+                <div class="card-header fw-semibold"><i class="bi bi-info-circle"></i> Datos del evento</div>
+                <div class="card-body">
+                    <dl class="row mb-0">
+                        <dt class="col-sm-3">Categoría</dt>
+                        <dd class="col-sm-9"><span class="punto" th:style="'background:' + ${e.colorCategoria}"></span> <span th:text="${e.categoria}"></span></dd>
+                        <dt class="col-sm-3">Espacio</dt><dd class="col-sm-9" th:text="${e.espacio}"></dd>
+                        <dt class="col-sm-3">Estado</dt><dd class="col-sm-9"><span class="badge bg-secondary" th:text="${e.estado}"></span></dd>
+                        <dt class="col-sm-3">Fechas</dt>
+                        <dd class="col-sm-9" th:text="${e.primerDia != null} ? ${#temporals.format(e.primerDia, 'dd/MM/yyyy')} + ' al ' + ${#temporals.format(e.ultimoDia, 'dd/MM/yyyy')} + ' (' + ${e.diasEvento} + ' días hábiles)' : 'Sin agenda'"></dd>
+                        <dt class="col-sm-3">Cupo</dt>
+                        <dd class="col-sm-9" th:text="${e.cupoMaximo != null} ? ${e.inscritos} + ' de ' + ${e.cupoMaximo} + ' lugares (' + ${e.porcentajeOcupacion} + '%)' : ${e.inscritos} + ' inscritos (sin cupo máximo)'"></dd>
+                    </dl>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header fw-semibold"><i class="bi bi-calendar-check"></i> Asistencia por día</div>
+                <div class="card-body">
+                    <p class="text-muted" th:if="${#lists.isEmpty(e.asistenciaPorDia)}">El evento no tiene días en la agenda.</p>
+                    <table class="table table-sm align-middle mb-0" th:unless="${#lists.isEmpty(e.asistenciaPorDia)}">
+                        <thead><tr><th style="width: 22%;">Día</th><th style="width: 18%;">Asistentes</th><th>% de los inscritos</th></tr></thead>
+                        <tbody>
+                            <tr th:each="d : ${e.asistenciaPorDia}">
+                                <td class="text-nowrap" th:text="${d.diaTexto}"></td>
+                                <td th:text="${d.asistentes} + ' de ' + ${e.inscritos}"></td>
+                                <td>
+                                    <div class="progress" role="progressbar" style="height: 18px;">
+                                        <div class="progress-bar bg-success" th:style="'width: ' + ${d.porcentaje} + '%'" th:text="${d.porcentaje} + '%'"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== Reporte GENERAL: por estado, por categoría y tabla de eventos ===== -->
+        <div th:if="${reporte.tipoReporte.name() == 'GENERAL'}">
+            <div class="row g-3 mb-4">
+                <div class="col-lg-5">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold"><i class="bi bi-flag"></i> Eventos por estado</div>
+                        <div class="card-body">
+                            <p class="text-muted mb-0" th:if="${#maps.isEmpty(r.eventosPorEstado)}">Sin eventos.</p>
+                            <div class="mb-2" th:each="est : ${r.eventosPorEstado}">
+                                <div class="d-flex justify-content-between small">
+                                    <span th:text="${est.key}"></span><strong th:text="${est.value}"></strong>
+                                </div>
+                                <div class="progress" style="height: 10px;">
+                                    <div class="progress-bar" th:style="'width: ' + ${est.value * 100 / r.totalEventos} + '%'"
+                                         th:classappend="${est.key == 'CANCELADO'} ? 'bg-danger' : (${est.key == 'EN_RIESGO'} ? 'bg-warning' : (${est.key == 'FINALIZADO'} ? 'bg-secondary' : ''))"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-7">
+                    <div class="card h-100">
+                        <div class="card-header fw-semibold"><i class="bi bi-tags"></i> Participación por categoría</div>
+                        <div class="card-body">
+                            <table class="table table-sm mb-0">
+                                <thead><tr><th>Categoría</th><th>Eventos</th><th>Inscritos</th><th>Asistencias</th></tr></thead>
+                                <tbody>
+                                    <tr th:each="c : ${r.categorias}">
+                                        <td><span class="punto" th:style="'background:' + ${c.color}"></span> <span th:text="${c.nombre}"></span></td>
+                                        <td th:text="${c.eventos}"></td>
+                                        <td th:text="${c.inscritos}"></td>
+                                        <td th:text="${c.asistencias}"></td>
+                                    </tr>
+                                    <tr th:if="${#lists.isEmpty(r.categorias)}"><td colspan="4" class="text-muted">Sin datos</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <div class="card-header fw-semibold"><i class="bi bi-list-ul"></i> Detalle por evento</div>
+                <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Evento</th>
+                            <th>Estado</th>
+                            <th>Fechas</th>
+                            <th>Inscritos</th>
+                            <th style="min-width: 130px;">Ocupación</th>
+                            <th style="min-width: 130px;">Asistencia</th>
+                            <th>Constancias</th>
+                            <th>Clima</th>
+                            <th class="no-print"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="e : ${r.eventos}">
+                            <td><span class="punto" th:style="'background:' + ${e.colorCategoria}"></span> <span th:text="${e.titulo}"></span></td>
+                            <td><span class="badge bg-secondary" th:text="${e.estado}"></span></td>
+                            <td class="text-nowrap small" th:text="${e.primerDia != null} ? ${#temporals.format(e.primerDia, 'dd/MM')} + ' - ' + ${#temporals.format(e.ultimoDia, 'dd/MM/yyyy')} : 'Sin agenda'"></td>
+                            <td class="text-nowrap" th:text="${e.inscritos} + (${e.enEspera > 0} ? ' (+' + ${e.enEspera} + ' espera)' : '')"></td>
+                            <td>
+                                <div class="progress" style="height: 16px;" th:if="${e.porcentajeOcupacion != null}">
+                                    <div class="progress-bar bg-info" th:style="'width: ' + ${e.porcentajeOcupacion > 100 ? 100 : e.porcentajeOcupacion} + '%'" th:text="${e.porcentajeOcupacion} + '%'"></div>
+                                </div>
+                                <span class="text-muted" th:if="${e.porcentajeOcupacion == null}">-</span>
+                            </td>
+                            <td>
+                                <div class="progress" style="height: 16px;" th:if="${e.porcentajeAsistencia != null}">
+                                    <div class="progress-bar bg-success" th:style="'width: ' + ${e.porcentajeAsistencia} + '%'" th:text="${e.porcentajeAsistencia} + '%'"></div>
+                                </div>
+                                <span class="text-muted" th:if="${e.porcentajeAsistencia == null}">-</span>
+                            </td>
+                            <td th:text="${e.constancias}"></td>
+                            <td>
+                                <span class="badge bg-danger" th:if="${e.enRiesgoClima}"><i class="bi bi-exclamation-triangle"></i> Riesgo</span>
+                                <span class="text-muted" th:unless="${e.enRiesgoClima}">-</span>
+                            </td>
+                            <td class="no-print">
+                                <form th:action="@{/reporte/generar}" method="post" class="d-inline">
+                                    <input type="hidden" name="tipo" value="POR_EVENTO">
+                                    <input type="hidden" name="idEvento" th:value="${e.idEvento}">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Reporte de este evento"><i class="bi bi-zoom-in"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        <tr th:if="${#lists.isEmpty(r.eventos)}">
+                            <td colspan="9" class="text-center text-muted">No hay eventos con esos filtros</td>
+                        </tr>
+                    </tbody>
+                </table>
+                </div>
+            </div>
+        </div>
+
+        <p class="small text-muted">
+            La asistencia se calcula con los días hábiles (lunes a viernes) de la agenda:
+            asistencias registradas &divide; (inscritos &times; días del evento).
+        </p>
+    </div>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Imprimir: se carga el PDF del reporte en un marco oculto y se abre la ventana de impresión del PDF
+    document.getElementById('btnImprimir').addEventListener('click', function () {
+        const url = this.dataset.pdf;
+        let marco = document.getElementById('marcoPdf');
+        if (marco) marco.remove();
+        marco = document.createElement('iframe');
+        marco.id = 'marcoPdf';
+        marco.style.position = 'fixed';
+        marco.style.width = '0';
+        marco.style.height = '0';
+        marco.style.border = '0';
+        marco.onload = function () {
+            try {
+                marco.contentWindow.focus();
+                marco.contentWindow.print();
+            } catch (e) {
+                // Si el navegador no deja imprimir desde el marco, se abre el PDF en otra pestaña
+                window.open(url, '_blank');
+            }
+        };
+        marco.src = url;
+        document.body.appendChild(marco);
+    });
+</script>
+</body>
+</html>

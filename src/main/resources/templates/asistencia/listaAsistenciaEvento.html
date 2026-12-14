@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Lista de asistencia por evento</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-table"></i> Lista de asistencia por evento</h2>
+        <a class="btn btn-secondary" th:href="@{/asistencia/listarasistencia}"><i class="bi bi-arrow-left"></i> Ver registros</a>
+    </div>
+
+    <!-- Elegir el evento -->
+    <form class="row g-2 mb-3" th:action="@{/asistencia/porevento}" method="get">
+        <div class="col-md-6">
+            <select class="form-select" name="idEvento" required>
+                <option value="">-- Selecciona un evento --</option>
+                <option th:each="e : ${eventos}" th:value="${e.idEvento}" th:text="${e.titulo}" th:selected="${e.idEvento == idEvento}"></option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Ver lista</button>
+        </div>
+    </form>
+
+    <div th:if="${evento != null}">
+        <h5 th:text="${evento.titulo}"></h5>
+        <p class="text-muted" th:if="${!#lists.isEmpty(dias)}">
+            Del <span th:text="${#temporals.format(dias[0], 'dd/MM/yyyy')}"></span>
+            al <span th:text="${#temporals.format(dias[#lists.size(dias) - 1], 'dd/MM/yyyy')}"></span>
+            (<span th:text="${#lists.size(dias)}"></span> días)
+            <!-- Horario: hora en que empieza y termina (si tiene varias agendas, se muestran todas) -->
+            · Horario: <span th:each="ag, st : ${agendas}"><span th:text="${#temporals.format(ag.horaInicio, 'HH:mm')} + ' a ' + ${#temporals.format(ag.horaFin, 'HH:mm')}"></span><span th:if="${!st.last}">, </span></span>
+            · Cupo: <span th:text="${evento.cupoMaximo ?: 'sin límite'}"></span>
+        </p>
+
+        <div class="alert alert-warning" th:if="${#lists.isEmpty(dias)}">El evento todavía no tiene agenda, por eso no hay días que mostrar.</div>
+
+        <!-- Una fila por participante inscrito y una columna por día -->
+        <div class="table-responsive" th:if="${!#lists.isEmpty(dias)}">
+            <table class="table table-bordered align-middle text-center">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="text-start">#</th>
+                        <th class="text-start">Participante</th>
+                        <th th:each="d : ${dias}" th:text="${#temporals.format(d, 'dd/MM')}"></th>
+                        <th>Asistencias</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="i, st : ${inscritos}">
+                        <td class="text-start" th:text="${st.count}"></td>
+                        <td class="text-start" th:text="${i.usuario.identificador} + ' - ' + ${i.usuario.nombreCompleto}"></td>
+                        <td th:each="d : ${dias}" th:with="a=${mapa.get(i.idInscripcion + '|' + #temporals.format(d, 'yyyy-MM-dd'))}">
+                            <!-- Asistió: palomita verde (con el método QR o MANUAL) -->
+                            <span th:if="${a != null and a.asistio}" th:title="${a.metodoValidacion} + ' ' + ${#temporals.format(a.fechaHoraEntrada, 'HH:mm')}">
+                                <i class="bi bi-check-circle-fill text-success"></i>
+                                <!-- Hora en que se registró la asistencia -->
+                                <br><small class="text-muted" th:text="${#temporals.format(a.fechaHoraEntrada, 'HH:mm')}"></small>
+                            </span>
+                            <!-- Se registró como falta -->
+                            <i class="bi bi-x-circle-fill text-danger" th:if="${a != null and !a.asistio}" title="Falta"></i>
+                            <!-- Sin registro -->
+                            <span class="text-muted" th:if="${a == null}">-</span>
+                        </td>
+                        <td><strong th:text="${totales.get(i.idInscripcion) ?: 0}"></strong> / <span th:text="${#lists.size(dias)}"></span></td>
+                    </tr>
+                    <tr th:if="${#lists.isEmpty(inscritos)}">
+                        <td th:colspan="${#lists.size(dias) + 3}" class="text-muted">No hay participantes inscritos</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="small text-muted">
+            <i class="bi bi-check-circle-fill text-success"></i> asistió ·
+            <i class="bi bi-x-circle-fill text-danger"></i> falta ·
+            <span>-</span> sin registro. Debajo de cada palomita se ve la hora en que se registró (pasa el mouse para ver si fue por QR o manual).
+        </p>
+    </div>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

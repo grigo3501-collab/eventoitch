@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Reportes</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-bar-chart-line"></i> Reportes</h2>
+        <a class="btn btn-success" th:href="@{/reporte/generar}"><i class="bi bi-file-earmark-bar-graph"></i> Generar reporte</a>
+    </div>
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-warning" th:if="${aviso}" th:text="${aviso}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Filtro por tipo -->
+    <form class="row g-2 mb-3" th:action="@{/reporte/listarreporte}" method="get">
+        <div class="col-md-4">
+            <select class="form-select" name="tipo">
+                <option value="">-- Todos los tipos --</option>
+                <option th:each="t : ${tipos}" th:value="${t}" th:text="${t == T(itch.tspw.model.TipoReporte).GENERAL} ? 'General' : 'Por evento'" th:selected="${t == tipo}"></option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a class="btn btn-outline-secondary" th:href="@{/reporte/listarreporte}">Ver todos</a>
+        </div>
+    </form>
+
+    <div class="table-responsive">
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Generado</th>
+                <th>Tipo</th>
+                <th>Resumen</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="r : ${reportes}">
+                <td class="text-nowrap" th:text="${#temporals.format(r.fechaGeneracion, 'dd/MM/yyyy HH:mm')}"></td>
+                <td>
+                    <span class="badge bg-primary" th:if="${r.tipoReporte?.name() == 'GENERAL'}">General</span>
+                    <span class="badge bg-info text-dark" th:if="${r.tipoReporte?.name() == 'POR_EVENTO'}">Por evento</span>
+                </td>
+                <td><small th:text="${r.datosResumen}"></small></td>
+                <td class="text-nowrap">
+                    <a class="btn btn-sm btn-info" th:href="@{/reporte/detalle/{id}(id=${r.idReporte})}" title="Ver"><i class="bi bi-eye"></i></a>
+                    <a class="btn btn-sm btn-danger" th:href="@{/reporte/pdf/{id}(id=${r.idReporte})}" target="_blank" title="PDF"><i class="bi bi-file-earmark-pdf"></i></a>
+                    <a class="btn btn-sm btn-danger" th:href="@{/reporte/eliminar(id=${r.idReporte})}" title="Eliminar"
+                       onclick="return confirm('¿Seguro que deseas eliminar este reporte?');"><i class="bi bi-trash"></i></a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(reportes)}">
+                <td colspan="4" class="text-center text-muted">No hay reportes generados</td>
+            </tr>
+        </tbody>
+    </table>
+    </div>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

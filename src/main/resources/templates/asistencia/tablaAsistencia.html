@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Asistencia</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-clipboard-check"></i> Asistencia</h2>
+        <div>
+            <!-- Escanear y registrar: solo administrador y organizador -->
+            <a th:if="${puedeGestionar}" class="btn btn-primary" th:href="@{/asistencia/escanear}"><i class="bi bi-qr-code-scan"></i> Escanear QR</a>
+            <a th:if="${puedeGestionar}" class="btn btn-success" th:href="@{/asistencia/crearasistencia}"><i class="bi bi-pencil-square"></i> Registro manual</a>
+            <a class="btn btn-info" th:href="@{/asistencia/porevento(idEvento=${idEvento})}"><i class="bi bi-table"></i> Lista por evento</a>
+        </div>
+    </div>
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-warning" th:if="${aviso}" th:text="${aviso}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Filtros: evento y/o día -->
+    <form class="row g-2 mb-3" th:action="@{/asistencia/listarasistencia}" method="get">
+        <div class="col-md-5">
+            <select class="form-select" name="idEvento">
+                <option value="">-- Todos los eventos --</option>
+                <option th:each="e : ${eventos}" th:value="${e.idEvento}" th:text="${e.titulo}" th:selected="${e.idEvento == idEvento}"></option>
+            </select>
+        </div>
+        <div class="col-md-3">
+            <input type="date" class="form-control" name="dia" th:value="${dia}">
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+            <a class="btn btn-outline-secondary" th:href="@{/asistencia/listarasistencia}">Ver todas</a>
+        </div>
+    </form>
+
+    <!-- Búsqueda por nombre del alumno o participante -->
+    <form class="row g-2 mb-3" th:action="@{/asistencia/listarasistencia}" method="get">
+        <div class="col-md-8">
+            <input type="text" class="form-control" name="nombre" th:value="${nombre}" placeholder="Buscar por nombre del alumno o participante...">
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i> Buscar</button>
+        </div>
+    </form>
+
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Fecha</th>
+                <th>Hora de registro</th>
+                <th>Evento</th>
+                <th>Participante</th>
+                <th>Método</th>
+                <th>Asistió</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="a : ${asistencias}">
+                <td th:text="${#temporals.format(a.fechaHoraEntrada, 'dd/MM/yyyy')}"></td>
+                <td><span class="badge bg-light text-dark border"><i class="bi bi-clock"></i>
+                    <span th:text="${#temporals.format(a.fechaHoraEntrada, 'HH:mm')}"></span></span></td>
+                <td th:text="${a.evento?.titulo}"></td>
+                <td th:text="${a.usuario?.identificador} + ' - ' + ${a.usuario?.nombreCompleto}"></td>
+                <td><span class="badge" th:classappend="${a.metodoValidacion?.name() == 'QR'} ? 'bg-primary' : 'bg-secondary'"
+                          th:text="${a.metodoValidacion}"></span></td>
+                <td>
+                    <i class="bi bi-check-circle-fill text-success" th:if="${a.asistio}"></i>
+                    <i class="bi bi-x-circle-fill text-danger" th:unless="${a.asistio}"></i>
+                </td>
+                <td>
+                    <a th:if="${puedeGestionar}" class="btn btn-sm btn-info" th:href="@{/inscripcion/detalle/{id}(id=${a.inscripcion.idInscripcion})}"><i class="bi bi-eye"></i> Inscripción</a>
+                    <!-- Editar y eliminar: solo el administrador -->
+                    <a th:if="${esAdmin}" class="btn btn-sm btn-warning" th:href="@{/asistencia/editar/{id}(id=${a.idAsistencia})}"><i class="bi bi-pencil"></i> Editar</a>
+                    <a th:if="${esAdmin}" class="btn btn-sm btn-danger" th:href="@{/asistencia/eliminar(id=${a.idAsistencia})}"
+                       onclick="return confirm('¿Seguro que deseas eliminar este registro de asistencia?');"><i class="bi bi-trash"></i> Eliminar</a>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(asistencias)}">
+                <td colspan="7" class="text-center text-muted">No hay registros</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Solicitudes enviadas</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="bi bi-envelope-paper"></i> Solicitudes enviadas</h2>
+        <a class="btn btn-secondary" th:href="@{/inscripcion/listarinscripcion(idEvento=${idEvento})}"><i class="bi bi-arrow-left"></i> Inscripciones</a>
+    </div>
+    <p class="text-muted">Los invitados piden inscribirse desde el inicio. Al aceptar, quedan INSCRITOS y se genera su código QR
+        (o pasan a lista de espera si ya no hay cupo).</p>
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-warning" th:if="${aviso}" th:text="${aviso}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Filtro por evento -->
+    <form class="row g-2 mb-3" th:action="@{/inscripcion/solicitudes}" method="get">
+        <div class="col-md-6">
+            <select class="form-select" name="idEvento">
+                <option value="">-- Todos los eventos --</option>
+                <option th:each="e : ${eventos}" th:value="${e.idEvento}" th:text="${e.titulo}" th:selected="${e.idEvento == idEvento}"></option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Filtrar</button>
+        </div>
+    </form>
+
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr><th>Fecha de solicitud</th><th>Evento</th><th>Invitado</th><th>RFC</th><th>Correo</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+            <tr th:each="s : ${solicitudes}">
+                <td th:text="${#temporals.format(s.fechaInscripcion, 'dd/MM/yyyy HH:mm')}"></td>
+                <td th:text="${s.evento.titulo}"></td>
+                <td th:text="${s.usuario.nombreCompleto}"></td>
+                <td th:text="${s.usuario.identificador}"></td>
+                <td th:text="${s.usuario.email}"></td>
+                <td class="text-nowrap">
+                    <form th:action="@{/inscripcion/aceptar}" method="post" class="d-inline">
+                        <input type="hidden" name="id" th:value="${s.idInscripcion}">
+                        <input type="hidden" name="idEvento" th:value="${idEvento}">
+                        <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-circle"></i> Aceptar</button>
+                    </form>
+                    <form th:action="@{/inscripcion/rechazar}" method="post" class="d-inline"
+                          onsubmit="return confirm('¿Rechazar esta solicitud?');">
+                        <input type="hidden" name="id" th:value="${s.idInscripcion}">
+                        <input type="hidden" name="idEvento" th:value="${idEvento}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> Rechazar</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(solicitudes)}">
+                <td colspan="6" class="text-center text-muted">No hay solicitudes pendientes</td>
+            </tr>
+        </tbody>
+    </table>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

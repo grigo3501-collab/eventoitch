@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Generar reporte</title>
+    <!-- Estilos propios: footer siempre abajo -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-7">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="mb-0"><i class="bi bi-file-earmark-bar-graph"></i> Generar reporte</h2>
+                <a class="btn btn-secondary" th:href="@{/reporte/listarreporte}"><i class="bi bi-arrow-left"></i> Reportes</a>
+            </div>
+
+            <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+            <form class="card card-body" th:action="@{/reporte/generar}" method="post">
+                <!-- Tipo de reporte -->
+                <label class="form-label fw-semibold">Tipo de reporte</label>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="tipo" id="tipoGeneral" value="GENERAL"
+                               th:checked="${tipo == null or tipo.name() == 'GENERAL'}">
+                        <label class="form-check-label" for="tipoGeneral">
+                            <strong>General</strong>: estadísticas de todos los eventos (puedes limitarlo a un rango de fechas)
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="tipo" id="tipoEvento" value="POR_EVENTO"
+                               th:checked="${tipo != null and tipo.name() == 'POR_EVENTO'}">
+                        <label class="form-check-label" for="tipoEvento">
+                            <strong>Por evento</strong>: inscripciones, participación y asistencia día por día de un evento
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Solo para "Por evento" -->
+                <div class="mb-3" id="bloqueEvento">
+                    <label class="form-label" for="idEvento">Evento</label>
+                    <select class="form-select" id="idEvento" name="idEvento">
+                        <option value="">-- Selecciona un evento --</option>
+                        <option th:each="e : ${eventos}" th:value="${e.idEvento}" th:text="${e.titulo}" th:selected="${e.idEvento == idEvento}"></option>
+                    </select>
+                </div>
+
+                <!-- Solo para "General" -->
+                <div class="row g-2 mb-3" id="bloqueFechas">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="desde">Desde (opcional)</label>
+                        <input type="date" class="form-control" id="desde" name="desde" th:value="${desde}">
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="hasta">Hasta (opcional)</label>
+                        <input type="date" class="form-control" id="hasta" name="hasta" th:value="${hasta}">
+                    </div>
+                </div>
+
+                <div>
+                    <button type="submit" class="btn btn-success"><i class="bi bi-gear"></i> Generar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Muestra el campo de evento o las fechas según el tipo elegido
+    function mostrarCampos() {
+        const porEvento = document.getElementById("tipoEvento").checked;
+        document.getElementById("bloqueEvento").style.display = porEvento ? "" : "none";
+        document.getElementById("bloqueFechas").style.display = porEvento ? "none" : "";
+    }
+    document.querySelectorAll("input[name=tipo]").forEach(r => r.addEventListener("change", mostrarCampos));
+    mostrarCampos();
+</script>
+</body>
+</html>

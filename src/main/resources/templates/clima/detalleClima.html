@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Bootstrap 5.3 por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons por CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <title>Pronóstico del evento</title>
+    <!-- Estilos propios: footer abajo e ícono grande del clima -->
+    <style>
+        body { min-height: 100vh; display: flex; flex-direction: column; }
+        main { flex: 1; }
+        .icono-clima { font-size: 4rem; line-height: 1; }
+    </style>
+</head>
+<body>
+
+<!-- Menú (fragmento reutilizable) -->
+<div th:replace="~{fragments/menu :: menu}"></div>
+
+<main class="container my-4" style="max-width: 900px;">
+
+    <!-- Mensajes: éxito (verde), aviso (amarillo) y error (rojo) -->
+    <div class="alert alert-success" th:if="${msj}" th:text="${msj}"></div>
+    <div class="alert alert-danger" th:if="${error}" th:text="${error}"></div>
+
+    <!-- Alerta grande cuando el evento al aire libre está en riesgo -->
+    <div class="alert alert-danger d-flex align-items-center gap-3" th:if="${clima.alertaRiesgo}">
+        <i class="bi bi-exclamation-triangle-fill fs-2"></i>
+        <div>
+            <h5 class="mb-1">Evento en riesgo por condiciones meteorológicas</h5>
+            <div th:text="${clima.motivoRiesgo}"></div>
+        </div>
+    </div>
+    <div class="alert alert-success" th:unless="${clima.alertaRiesgo}">
+        <i class="bi bi-check-circle"></i> <span th:text="${clima.motivoRiesgo}"></span>
+    </div>
+
+    <!-- Datos del pronóstico -->
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between flex-wrap gap-3">
+                <div>
+                    <h3 class="card-title mb-1" th:text="${clima.evento.titulo}">Evento</h3>
+                    <div class="mb-2">
+                        <span class="badge bg-dark" th:text="${clima.evento.estado}"></span>
+                        <span class="badge bg-warning text-dark" th:if="${clima.evento.esAlAireLibre or (clima.evento.espacio != null and clima.evento.espacio.esAlAireLibre)}">
+                            <i class="bi bi-sun"></i> Al aire libre</span>
+                    </div>
+                    <p class="mb-1"><i class="bi bi-calendar-event"></i> <strong>Día:</strong>
+                        <span th:text="${#temporals.format(clima.fechaPronostico, 'dd/MM/yyyy')}"></span></p>
+                    <p class="mb-1"><i class="bi bi-building"></i> <strong>Lugar:</strong> <span th:text="${clima.evento.espacio?.nombre}"></span></p>
+                    <p class="mb-1"><i class="bi bi-geo-alt"></i> <strong>Ciudad:</strong> <span th:text="${clima.ciudad}"></span>
+                        <small class="text-muted" th:text="'(' + ${clima.latitud} + ', ' + ${clima.longitud} + ')'"></small></p>
+                    <p class="mb-0 text-muted small">Consultado el <span th:text="${#temporals.format(clima.fechaConsulta, 'dd/MM/yyyy HH:mm')}"></span> en Open-Meteo</p>
+                </div>
+                <div class="text-center">
+                    <i class="bi icono-clima text-primary" th:classappend="${clima.icono}"></i>
+                    <div class="fw-semibold mt-1" th:text="${clima.condicionClimatica}"></div>
+                </div>
+            </div>
+
+            <hr>
+            <!-- Los 4 datos principales -->
+            <div class="row text-center g-3">
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small"><i class="bi bi-thermometer-high"></i> Temperatura</div>
+                    <div class="fs-4 fw-bold" th:text="${clima.temperatura != null} ? ${#numbers.formatDecimal(clima.temperatura, 1, 1)} + ' °C' : '-'"></div>
+                    <div class="small text-muted" th:if="${clima.temperaturaMinima != null}" th:text="'mínima ' + ${#numbers.formatDecimal(clima.temperaturaMinima, 1, 1)} + ' °C'"></div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small"><i class="bi bi-umbrella"></i> Prob. de lluvia</div>
+                    <div class="fs-4 fw-bold" th:classappend="${clima.probabilidadLluvia != null and clima.probabilidadLluvia >= umbralLluvia} ? 'text-danger'"
+                         th:text="${clima.probabilidadLluvia != null} ? ${clima.probabilidadLluvia} + '%' : '-'"></div>
+                    <div class="small text-muted" th:text="'límite ' + ${umbralLluvia} + '%'"></div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small"><i class="bi bi-wind"></i> Viento</div>
+                    <div class="fs-4 fw-bold" th:classappend="${clima.velocidadViento != null and clima.velocidadViento >= umbralViento} ? 'text-danger'"
+                         th:text="${clima.velocidadViento != null} ? ${#numbers.formatDecimal(clima.velocidadViento, 1, 0)} + ' km/h' : '-'"></div>
+                    <div class="small text-muted" th:text="'límite ' + ${umbralViento} + ' km/h'"></div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="text-muted small"><i class="bi bi-cloud"></i> Condición</div>
+                    <div class="fs-6 fw-bold mt-2" th:text="${clima.condicionClimatica}"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Decisión del organizador: solo si hay riesgo y todavía no decide -->
+    <div class="card border-warning mb-3" th:if="${puedeGestionar and clima.decision?.name() == 'PENDIENTE'}">
+        <div class="card-header bg-warning-subtle"><i class="bi bi-person-gear"></i> <strong>Decisión del organizador</strong></div>
+        <div class="card-body">
+            <p class="mb-3">El sistema no cancela el evento por sí solo. Elige qué hacer:</p>
+            <form th:action="@{/clima/decidir}" method="post">
+                <input type="hidden" name="idClima" th:value="${clima.idClima}">
+
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="decision" id="dMantener" value="MANTENER" required>
+                    <label class="form-check-label" for="dMantener"><strong>Mantener el evento</strong> — se realiza igual (estado MANTENIDO).</label>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="decision" id="dUbicacion" value="CAMBIAR_UBICACION">
+                    <label class="form-check-label" for="dUbicacion"><strong>Cambiar la ubicación</strong> — se mueve a otro espacio y se avisa a los inscritos.</label>
+                </div>
+                <!-- Se muestra solo al elegir "Cambiar la ubicación" -->
+                <div class="ms-4 mb-2 d-none" id="cajaEspacio">
+                    <select class="form-select" name="idEspacio" id="idEspacio">
+                        <option value="">-- Selecciona el nuevo espacio --</option>
+                        <option th:each="s : ${espacios}" th:value="${s.idEspacio}"
+                                th:text="${s.nombre} + (${s.esAlAireLibre} ? ' (al aire libre)' : ' (bajo techo)')"></option>
+                    </select>
+                </div>
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="radio" name="decision" id="dReprogramar" value="REPROGRAMAR">
+                    <label class="form-check-label" for="dReprogramar"><strong>Reprogramar el evento</strong> — se avisa a los inscritos y después editas su agenda con las nuevas fechas.</label>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="radio" name="decision" id="dCancelar" value="CANCELAR">
+                    <label class="form-check-label" for="dCancelar"><strong>Cancelar el evento</strong> — se libera el espacio y se avisa a los inscritos.</label>
+                </div>
+
+                <button type="submit" class="btn btn-warning"><i class="bi bi-check2-square"></i> Guardar decisión</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Si ya se decidió, se muestra qué se eligió -->
+    <div class="alert alert-info" th:if="${clima.decision?.name() != 'PENDIENTE' and clima.decision?.name() != 'NO_APLICA'}">
+        <i class="bi bi-person-check"></i> Decisión del organizador: <strong th:text="${clima.decision}"></strong>
+        <span th:if="${clima.fechaDecision != null}" th:text="'(' + ${#temporals.format(clima.fechaDecision, 'dd/MM/yyyy HH:mm')} + ')'"></span>
+    </div>
+
+    <!-- Botones -->
+    <a th:if="${puedeGestionar}" class="btn btn-primary" th:href="@{/clima/consultar(idEvento=${clima.evento.idEvento})}"><i class="bi bi-arrow-clockwise"></i> Consultar de nuevo</a>
+    <a class="btn btn-info" th:href="@{/evento/detalle/{id}(id=${clima.evento.idEvento})}"><i class="bi bi-calendar3"></i> Ver evento</a>
+    <a class="btn btn-secondary" th:href="@{/clima/listarclima}"><i class="bi bi-arrow-left"></i> Regresar</a>
+</main>
+
+<!-- Footer (fragmento reutilizable) -->
+<div th:replace="~{fragments/footer :: footer}"></div>
+
+<!-- JS de Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Muestra el combo de espacios solo cuando se elige "Cambiar la ubicación"
+    document.querySelectorAll('input[name="decision"]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            const cambiar = document.getElementById('dUbicacion').checked;
+            document.getElementById('cajaEspacio').classList.toggle('d-none', !cambiar);
+            document.getElementById('idEspacio').required = cambiar;
+        });
+    });
+</script>
+</body>
+</html>
